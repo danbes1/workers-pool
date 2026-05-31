@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"sync"
 	"time"
 )
 
@@ -16,55 +15,24 @@ type Result struct {
 	output string
 }
 
-func worker(id int, jobs <-chan Job, results chan<- Result, wg *sync.WaitGroup) {
-	defer wg.Done()
-
-	for job := range jobs {
-		fmt.Printf("Воркер %d взяд задачу %d\r\n", id, job.id)
-
-		time.Sleep(500 * time.Millisecond)
-
-		results <- Result{
-			jobId:  job.id,
-			output: fmt.Sprintf("Результат задачи %d обработано воркером %d\r\n", job.id, id),
-		}
-	}
-	fmt.Printf("Воркер завершил работу\r\n")
-}
-
 func main() {
+	dispatcher := NewDispatcher(2, 5, 10)
+	dispatcher.Start()
 
-	const (
-		jobsCount    = 20
-		workersCount = 3
-	)
-
-	var wg sync.WaitGroup
-
-	jobs := make(chan Job, jobsCount)
-	results := make(chan Result, jobsCount)
-
-	for w := 1; w <= workersCount; w++ {
-		wg.Add(1)
-		go worker(w, jobs, results, &wg)
+	fmt.Println("\r\n --- внезапная волна 1 ---")
+	for i := 0; i <= 15; i++ {
+		dispatcher.AddJob(Job{id: i, data: fmt.Sprintf("Тяжёлая задача %d", i)})
+		time.Sleep(20 * time.Millisecond)
 	}
+	time.Sleep(3 * time.Second)
+	fmt.Println("\r\n --- Имитация тишины ---")
+	time.Sleep(2 * time.Second)
 
-	for j := 1; j <= jobsCount; j++ {
-		jobs <- Job{
-			id:   j,
-			data: fmt.Sprintf("Данные-%d", j),
-		}
+	fmt.Println("\r\n --- внезапная волна 2 ---")
+	for i := 0; i <= 30; i++ {
+		dispatcher.AddJob(Job{id: i, data: fmt.Sprintf("Тяжёлая задача %d", i)})
+		time.Sleep(20 * time.Millisecond)
 	}
-
-	close(jobs)
-
-	go func() {
-		wg.Wait()
-		close(results)
-	}()
-
-	for res := range results {
-		fmt.Println("Получен:", res.output)
-	}
-
+	time.Sleep(2 * time.Second)
+	dispatcher.Stop()
 }
